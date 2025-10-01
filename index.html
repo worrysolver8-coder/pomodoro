@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ポモドーロタイマー</title>
+<style>
+  :root{
+    --bg:#0f172a;       /* slate-900 */
+    --panel:#111827;    /* gray-900 */
+    --text:#e5e7eb;     /* gray-200 */
+    --muted:#9ca3af;    /* gray-400 */
+    --accent:#38bdf8;   /* sky-400 */
+    --accent-dim:#0ea5e9;/* sky-500 */
+    --danger:#f87171;   /* red-400 */
+    --ok:#34d399;       /* emerald-400 */
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    padding:24px;
+    background: radial-gradient(1200px 600px at 20% 10%, #111827 0%, #0f172a 60%) no-repeat, var(--bg);
+    color:var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, "Noto Sans JP", "Apple Color Emoji","Segoe UI Emoji", "Segoe UI Symbol";
+    min-height:100dvh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .app{
+    width:100%;
+    max-width:720px;
+    display:grid;
+    gap:20px;
+    grid-template-columns: 1fr;
+  }
+  .card{
+    background: rgba(17,24,39,.6);
+    backdrop-filter: blur(6px);
+    border:1px solid rgba(148,163,184,.16);
+    border-radius:20px;
+    padding:20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .header{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+  }
+  .title{
+    font-size:22px; font-weight:700; letter-spacing:.02em;
+  }
+  .mode{
+    padding:6px 10px; border-radius:999px; font-weight:700; font-size:12px;
+    border:1px solid rgba(148,163,184,.25);
+    color:var(--muted);
+  }
+  .mode.work{ color:var(--ok); border-color: rgba(52,211,153,.35);}
+  .mode.break{ color:var(--accent); border-color: rgba(56,189,248,.35);}
+  .timer-wrap{
+    display:grid; grid-template-columns: 1fr; place-items:center; padding:10px 0 0;
+  }
+  .ring{
+    width:260px; height:260px; position:relative;
+  }
+  .ring svg{
+    width:100%; height:100%; display:block;
+  }
+  .time-text{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:48px; font-weight:800; letter-spacing:.03em;
+  }
+  .sub-text{
+    text-align:center; margin-top:6px; color:var(--muted); font-size:14px;
+  }
+  .controls{
+    display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:14px;
+  }
+  button{
+    background:var(--accent);
+    color:#082f49;
+    border:none; border-radius:999px; padding:12px 18px; font-weight:800; cursor:pointer;
+    transition: transform .04s ease, background .2s ease, opacity .2s ease;
+  }
+  button:hover{ background:var(--accent-dim); }
+  button:active{ transform: translateY(1px) scale(.99); }
+  button.secondary{
+    background:transparent; color:var(--text);
+    border:1px solid rgba(148,163,184,.25);
+  }
+  button.danger{
+    background:var(--danger); color:#450a0a;
+  }
+  .settings{
+    display:grid; grid-template-columns: repeat(2,1fr); gap:12px; margin-top:8px;
+  }
+  .field{
+    display:grid; gap:6px;
+  }
+  label{ font-size:12px; color:var(--muted); }
+  input[type="number"]{
+    width:100%;
+    background:#0b1220; color:var(--text);
+    border:1px solid rgba(148,163,184,.25);
+    border-radius:12px; padding:10px; font-size:16px;
+  }
+  .foot{
+    display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:6px; color:var(--muted); font-size:12px;
+  }
+  .note{ color:var(--muted); font-size:12px; text-align:center; }
+  @media (max-width:520px){
+    .ring{ width:220px; height:220px; }
+    .time-text{ font-size:40px; }
+    .settings{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+  <main class="app">
+    <section class="card">
+      <div class="header">
+        <div class="title">ポモドーロタイマー</div>
+        <div id="modeBadge" class="mode work">WORK</div>
+      </div>
+
+      <div class="timer-wrap">
+        <div class="ring">
+          <!-- 背景円 -->
+          <svg viewBox="0 0 220 220" aria-hidden="true">
+            <circle cx="110" cy="110" r="96" stroke="rgba(148,163,184,.22)" stroke-width="16" fill="none" />
+            <!-- 進捗円（上から時計回り） -->
+            <g transform="rotate(-90 110 110)">
+              <circle id="progressCircle" cx="110" cy="110" r="96"
+                      stroke="url(#grad)" stroke-width="16" fill="none"
+                      stroke-linecap="round" stroke-dasharray="603.19" stroke-dashoffset="0"/>
+            </g>
+            <defs>
+              <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%"  stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#34d399"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div id="timeText" class="time-text">25:00</div>
+        </div>
+        <div id="subText" class="sub-text">作業中… 集中しよう ✨</div>
+
+        <div class="controls">
+          <button id="startBtn">スタート</button>
+          <button id="pauseBtn" class="secondary">一時停止</button>
+          <button id="resetBtn" class="danger">リセット</button>
+        </div>
+
+        <div class="settings">
+          <div class="field">
+            <label for="workMin">作業（分）</label>
+            <input id="workMin" type="number" min="1" max="180" value="25">
+          </div>
+          <div class="field">
+            <label for="breakMin">休憩（分）</label>
+            <input id="breakMin" type="number" min="1" max="60" value="5">
+          </div>
+        </div>
+        <div class="foot">
+          <div>ラスト3秒でビープ🔊／モード自動切替</div>
+          <button id="notifyBtn" class="secondary" style="padding:8px 12px">通知を許可</button>
+        </div>
+      </div>
+      <div class="note">タブタイトルにも残り時間を表示します。</div>
+    </section>
+  </main>
+
+<script>
+(function(){
+  // 円周（r=96）→ 2πr ≈ 603.19
+  const CIRCUM = 2*Math.PI*96;
+  const progressCircle = document.getElementById('progressCircle');
+  const timeText = document.getElementById('timeText');
+  const subText = document.getElementById('subText');
+  const modeBadge = document.getElementById('modeBadge');
+
+  const workInput = document.getElementById('workMin');
+  const breakInput = document.getElementById('breakMin');
+
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const notifyBtn = document.getElementById('notifyBtn');
+
+  let isRunning = false;
+  let isWork = true;
+  let total = 25*60;
+  let remain = total;
+  let timerId = null;
+  let lastTick = null;
+
+  function setTitle(t){
+    document.title = `${t} | ポモドーロ`;
+  }
+
+  function fmt(sec){
+    const m = Math.floor(sec/60).toString().padStart(2,'0');
+    const s = Math.floor(sec%60).toString().padStart(2,'0');
+    return `${m}:${s}`;
+  }
+
+  function updateRing(){
+    const ratio = Math.max(0, Math.min(1, remain/total));
+    const offset = CIRCUM*(1 - ratio);
+    progressCircle.setAttribute('stroke-dasharray', CIRCUM.toFixed(2));
+    progressCircle.setAttribute('stroke-dashoffset', offset.toFixed(2));
+  }
+
+  function updateUI(){
+    timeText.textContent = fmt(remain);
+    setTitle(fmt(remain));
+    modeBadge.className = 'mode ' + (isWork?'work':'break');
+    modeBadge.textContent = isWork ? 'WORK' : 'BREAK';
+    subText.textContent = isWork ? '作業中… 集中しよう ✨' : '休憩中… リラックス 💆‍♀️';
+    updateRing();
+  }
+
+  function applyDurations(){
+    const w = Math.max(1, Math.min(180, Number(workInput.value) || 25));
+    const b = Math.max(1, Math.min(60,  Number(breakInput.value) || 5));
+    workInput.value = w; breakInput.value = b;
+
+    total = (isWork? w : b) * 60;
+    remain = total;
+    updateUI();
+  }
+
+  // ===== Beep（Web Audio API）======
+  let audioCtx = null;
+  function beep(duration=140, frequency=880, type='sine', gain=0.05){
+    try{
+      if(!audioCtx){
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = frequency;
+      g.gain.value = gain;
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start();
+      setTimeout(()=>{ osc.stop(); }, duration);
+    }catch(e){ /* 無音でもOK */ }
+  }
+
+  function notify(title, body){
+    if(Notification.permission === 'granted'){
+      new Notification(title, { body });
+    }
+  }
+
+  function switchMode(){
+    isWork = !isWork;
+    const w = Number(workInput.value)||25;
+    const b = Number(breakInput.value)||5;
+    total = (isWork? w : b)*60;
+    remain = total;
+    updateUI();
+    if(isWork){
+      notify('作業開始','休憩終了。集中モードへ！');
+    }else{
+      notify('休憩開始','おつかれさま！ 少し休もう。');
+    }
+  }
+
+  function tick(){
+    const now = performance.now();
+    if(!lastTick) lastTick = now;
+    const dt = (now - lastTick)/1000;
+    lastTick = now;
+
+    remain -= dt;
+    // ラスト3秒で毎秒ビープ
+    const intRemain = Math.ceil(remain);
+    if (intRemain<=3 && intRemain>0){
+      // 1秒ごとに鳴るように（前回と違う秒に入った時だけ）
+      if(!tick.lastSecond || intRemain !== tick.lastSecond){
+        beep(120, 1200, 'sine', 0.07);
+        tick.lastSecond = intRemain;
+      }
+    }
+    if(remain <= 0){
+      // 終了音
+      beep(280, 880, 'sawtooth', 0.07);
+      beep(280, 660, 'square', 0.07);
+      remain = 0;
+      updateUI();
+      pause(); // いったん止めて
+      switchMode(); // 自動で次モードへ
+      start(); // すぐに再開（自動が好みでない場合はここをコメントアウト）
+      return;
+    }
+    updateUI();
+    timerId = requestAnimationFrame(tick);
+  }
+
+  function start(){
+    if(isRunning) return;
+    isRunning = true;
+    lastTick = null;
+    timerId = requestAnimationFrame(tick);
+  }
+
+  function pause(){
+    if(!isRunning) return;
+    isRunning = false;
+    if(timerId) cancelAnimationFrame(timerId);
+    timerId = null;
+    lastTick = null;
+  }
+
+  function reset(){
+    pause();
+    applyDurations();
+  }
+
+  // events
+  startBtn.addEventListener('click', start);
+  pauseBtn.addEventListener('click', pause);
+  resetBtn.addEventListener('click', reset);
+
+  workInput.addEventListener('change', ()=>{
+    if(isWork){ applyDurations(); }
+  });
+  breakInput.addEventListener('change', ()=>{
+    if(!isWork){ applyDurations(); }
+  });
+
+  notifyBtn.addEventListener('click', async()=>{
+    if('Notification' in window){
+      const p = await Notification.requestPermission();
+      if(p==='granted'){ notify('通知が有効','完了時にお知らせします'); }
+    }else{
+      alert('このブラウザは通知に対応していません。');
+    }
+  });
+
+  // 初期化
+  applyDurations();
+})();
+</script>
+</body>
+</html>
